@@ -1,0 +1,39 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id          BigInt   @id // Telegram User ID
+  username    String?
+  trialUsed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  streams     Stream[]
+}
+
+model TrialLock {
+  id            String   @id @default(uuid())
+  userId        BigInt   @unique
+  tokenCa       String   @unique
+  streamKeyHash String   @unique
+  claimedAt     DateTime @default(now())
+}
+
+model Stream {
+  id            String   @id @default(uuid())
+  userId        BigInt
+  user          User     @relation(fields: [userId], references: [id])
+  tokenCa       String
+  tokenTicker   String
+  packageTier   String   // "TRIAL_60M" | "6H" | "12H" | "24H" | "7D"
+  rtmpUrl       String
+  streamKey     String
+  status        String   // "PENDING" | "LIVE" | "ENDED"
+  pid           Int?     // Active FFmpeg process ID
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+}
