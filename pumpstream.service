@@ -1,0 +1,15 @@
+[Unit]
+Description=PumpStream Telegram Bot
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=pumpstream
+WorkingDirectory=/opt/pumpstream-bot
+EnvironmentFile=/opt/pumpstream-bot/.env
+ExecStart=/usr/bin/node /opt/pumpstream-bot/src/index.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
