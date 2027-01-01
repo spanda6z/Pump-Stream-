@@ -1,7 +1,7 @@
 {
   "name": "pumpstream",
-  "version": "2.0.0",
-  "description": "Hardened enterprise-grade Telegram bot + 24/7 RTMP streaming engine for Solana pump.fun tokens",
+  "version": "2.1.0",
+  "description": "PumpStream Solana RTMP streaming Telegram bot",
   "main": "src/index.js",
   "type": "commonjs",
   "scripts": {
@@ -10,11 +10,10 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
-    "db:push": "prisma db push"
+    "db:push": "prisma db push",
+    "check": "node --check src/index.js && node --check src/bot/handlers.js && node --check src/services/solana.js"
   },
-  "engines": {
-    "node": ">=20.0.0"
-  },
+  "engines": { "node": ">=20.0.0" },
   "dependencies": {
     "@prisma/client": "^5.22.0",
     "@solana/web3.js": "^1.95.4",
@@ -24,14 +23,7 @@
     "telegraf": "^4.16.3",
     "tweetnacl": "^1.0.3"
   },
-  "devDependencies": {},
-  "keywords": [
-    "solana",
-    "pump.fun",
-    "telegram-bot",
-    "rtmp",
-    "streaming"
-  ],
+  "keywords": ["solana", "pump.fun", "telegram-bot", "rtmp", "streaming"],
   "author": "PumpStream",
   "license": "UNLICENSED",
   "private": true
