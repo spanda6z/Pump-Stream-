@@ -117,13 +117,12 @@ async function showDashboard(ctx) {
 
   ctx.session.step = 'dashboard';
   const text = [
-    '<b>⚡ PUMPSTREAM</b>',
+    '<b>🌊 WELCOME TO PUMPSTREAM</b>',
     '',
-    'Hardened 24/7 RTMP engine for <code>pump.fun</code> tokens.',
+    'You are ready to broadcast your Solana <code>pump.fun</code> token.',
+    'Follow the setup steps below to prepare your stream.',
     '',
-    'Single-message console · Tiered SOL checkout · Crash recovery',
-    '',
-    'Select an action:',
+    'Choose an option to begin:',
   ].join('\n');
 
   await editConsole(ctx, text, dashboardKeyboard());
@@ -178,11 +177,14 @@ async function showTokenSetup(ctx) {
   ctx.session.streamKey = undefined;
 
   const text = [
-    '<b>🚀 Start Stream</b>',
+    '<b>🔍 TOKEN VERIFICATION</b>',
     '',
-    'Paste the <b>Solana token CA</b> (mint address) from pump.fun.',
+    'Step 1 of 4 · Identify your token',
+    'Paste your <b>pump.fun contract address (CA)</b> in this chat.',
     '',
-    '<i>Message will be deleted after validation to keep the chat clean.</i>',
+    '• Token status: <code>Pending CA verification</code>',
+    '',
+    '<i>Your message will be removed after validation.</i>',
   ].join('\n');
   await editConsole(ctx, text, backHomeKeyboard());
 }
@@ -192,26 +194,31 @@ async function showPackageSelect(ctx) {
   const ca = ctx.session.tokenCa || '—';
   const ticker = ctx.session.ticker ? ` (${esc(ctx.session.ticker)})` : '';
   const text = [
-    '<b>📦 Select Package</b>',
+    '<b>🔍 TOKEN VERIFIED</b>',
     '',
-    `Token: <code>${esc(ca)}</code>${ticker}`,
+    `• Token: <code>${esc(ca)}</code>${ticker}`,
+    '• Status: <b>✅ Verified</b>',
     '',
-    'Choose duration:',
+    '<b>Step 2 of 4 · Choose stream duration</b>',
+    'Select a package to continue:',
   ].join('\n');
   await editConsole(ctx, text, packageKeyboard());
 }
 
 async function showConfig(ctx) {
-  ctx.session.step = 'await_rtmp';
+  ctx.session.step = 'config';
   const text = [
-    '<b>📡 Stream Configuration</b>',
+    '<b>📡 STREAM CONFIGURATION</b>',
     '',
-    'Send your <b>RTMP URL</b> (rtmp:// or rtmps://)',
-    'Then send your <b>Stream Key</b> (≥ 8 characters).',
+    '<b>Step 3 of 4 · Connect your broadcast</b>',
+    `• RTMP URL: <code>${ctx.session.rtmpUrl ? 'Configured' : 'Pending...'}</code>`,
+    `• Stream Key: <code>${ctx.session.streamKey ? 'Configured' : 'Pending...'}</code>`,
+    `• Stream Visual: <code>${ctx.session.customVideoPath ? 'Custom token loop' : 'Default PumpStream loop'}</code>`,
     '',
-    '<i>Both messages will be deleted after validation.</i>',
+    'Use the buttons below to enter your RTMP URL and Stream Key.',
+    '<i>Submitted values are deleted from chat and never displayed.</i>',
   ].join('\n');
-  await editConsole(ctx, text, configKeyboard(false));
+  await editConsole(ctx, text, configKeyboard(!!(ctx.session.rtmpUrl && ctx.session.streamKey)));
 }
 
 async function showCheckout(ctx) {
@@ -224,17 +231,18 @@ async function showCheckout(ctx) {
   const trialEligible = await checkTrialEligibility(ctx.from.id, ca, ctx.session.streamKey);
 
   const text = [
-    '<b>💎 Checkout</b>',
+    '<b>💳 FINAL CHECKOUT & ACTIVATION</b>',
     '',
-    `Token: <code>${esc(ca)}</code>${ticker}`,
-    `Package: <b>${pkg ? pkg.name : '—'}</b>`,
-    `Price: <b>${pkg ? pkg.priceSol + ' SOL' : '—'}</b>`,
-    `Credentials: ${hasCreds ? '✅ Ready' : '❌ Incomplete'}`,
-    `Trial: ${trialEligible ? '🎁 Available' : '🔒 Not eligible'}`,
+    `• Token: <code>${esc(ca)}</code>${ticker} · Verified`,
+    `• Package: <b>${pkg ? pkg.name : '—'}</b>`,
+    `• Total: <b>${pkg ? pkg.priceSol + ' SOL' : '—'}</b>`,
+    `• Stream visual: <code>${ctx.session.customVideoPath ? 'Custom MP4' : 'Default Engine Loop'}</code>`,
+    `• Credentials: <b>${hasCreds ? '✅ Ready' : '❌ Incomplete'}</b>`,
+    `• Trial status: <b>${trialEligible && hasCreds ? 'Eligible · 60 mins free' : 'Unavailable / already claimed'}</b>`,
     '',
     hasCreds
-      ? 'Proceed to pay or claim trial:'
-      : 'Complete RTMP + Stream Key first.',
+      ? 'Step 4 of 4 · Choose payment or claim your free trial:'
+      : 'Return to Stream Configuration and complete both credentials.',
   ].join('\n');
 
   await editConsole(ctx, text, checkoutKeyboard({ trialEligible: trialEligible && hasCreds }));
@@ -612,6 +620,21 @@ async function handleCallback(ctx) {
       return showHelp(ctx);
     case 'support':
       return showSupport(ctx);
+    case 'enter_rtmp':
+      ctx.session.step = 'await_rtmp';
+      return editConsole(ctx,
+        '<b>🔗 RTMP URL</b>\\n\\nPaste your RTMP ingest URL (rtmp:// or rtmps://).\\n\\n<i>Your message will be deleted after validation.</i>',
+        configKeyboard(false));
+    case 'enter_key':
+      ctx.session.step = 'await_key';
+      return editConsole(ctx,
+        '<b>🔑 STREAM KEY</b>\\n\\nPaste your stream key. It will be stored securely and never echoed back.\\n\\n<i>Your message will be deleted immediately.</i>',
+        configKeyboard(false));
+    case 'custom_loop_info':
+      ctx.session.step = 'config';
+      return editConsole(ctx,
+        '<b>🎬 CUSTOM STREAM LOOP</b>\\n\\nCustom-loop upload is not part of this UI-only pass yet. The default PumpStream loop will be used.\\n\\nYour RTMP URL and Stream Key setup can continue below.',
+        configKeyboard(!!(ctx.session.rtmpUrl && ctx.session.streamKey)));
     case 'validate_config':
       if (!ctx.session.rtmpUrl || !ctx.session.streamKey) {
         return showConfig(ctx);
