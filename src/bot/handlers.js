@@ -534,20 +534,18 @@ async function startCheckout(ctx, packageCode, extendStreamId = null) {
 async function handleText(ctx) {
   const step = ctx.session?.step;
   if (!step) return;
-
   const text = (ctx.message?.text || '').trim();
   if (!text) return;
 
+  // Remove submitted CA, RTMP URL and stream-key messages from the chat.
   await safeDelete(ctx, ctx.message.message_id);
 
   if (step === 'await_token') {
     const result = await verifyTokenCa(text);
     if (!result.valid) {
-      await editConsole(
-        ctx,
-        `❌ Invalid token CA\n<code>${esc(result.error || 'Unknown error')}</code>\n\nPaste a valid pump.fun mint address.`,
-        backHomeKeyboard()
-      );
+      await editConsole(ctx,
+        `❌ Invalid token CA\\n<code>${esc(result.error || 'Unknown error')}</code>\\n\\nPaste a valid pump.fun mint address.`,
+        backHomeKeyboard());
       return;
     }
     ctx.session.tokenCa = result.mint;
@@ -556,47 +554,37 @@ async function handleText(ctx) {
   }
 
   if (step === 'await_rtmp') {
-    if (!/^rtmps?:\/\//i.test(text)) {
-      await editConsole(
-        ctx,
+    if (!/^rtmps?:\\/\\//i.test(text)) {
+      await editConsole(ctx,
         '❌ RTMP URL must start with <code>rtmp://</code> or <code>rtmps://</code>',
-        configKeyboard(false)
-      );
+        configKeyboard(false));
       return;
     }
     ctx.session.rtmpUrl = text;
-    ctx.session.step = 'await_key';
-    await editConsole(
-      ctx,
-      '<b>📡 Stream Configuration</b>\n\nRTMP URL saved.\nNow send your <b>Stream Key</b> (≥ 8 characters).',
-      configKeyboard(false)
-    );
-    return;
+    ctx.session.step = 'config';
+    return editConsole(ctx,
+      '<b>📡 STREAM CONFIGURATION</b>\\n\\n• RTMP URL: <code>Configured</code>\\n• Stream Key: <code>Pending...</code>\\n\\nTap <b>Paste Stream Key</b> to continue.',
+      configKeyboard(false));
   }
 
   if (step === 'await_key') {
     if (text.length < 8) {
-      await editConsole(
-        ctx,
+      await editConsole(ctx,
         '❌ Stream Key must be at least 8 characters.',
-        configKeyboard(false)
-      );
+        configKeyboard(false));
       return;
     }
     ctx.session.streamKey = text;
     ctx.session.step = 'config_ready';
-    await editConsole(
-      ctx,
-      [
-        '<b>📡 Stream Configuration</b>',
-        '',
-        'RTMP URL: ✅',
-        'Stream Key: ✅',
-        '',
-        'Ready to continue.',
-      ].join('\n'),
-      configKeyboard(true)
-    );
+    return editConsole(ctx, [
+      '<b>📡 STREAM CONFIGURATION</b>',
+      '',
+      '• RTMP URL: <code>' + (ctx.session.rtmpUrl ? 'Configured' : 'Pending...') + '</code>',
+      '• Stream Key: <code>Configured</code>',
+      '• Stream Visual: <code>Default PumpStream loop</code>',
+      '',
+      'Credentials are ready. Continue to checkout.',
+    ].join('\\n'), configKeyboard(!!ctx.session.rtmpUrl));
   }
 }
 
