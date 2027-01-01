@@ -1,0 +1,27 @@
+[Unit]
+Description=PumpStream v2.0 — Telegram bot + RTMP streaming engine
+Documentation=https://github.com/your-org/pumpstream
+After=network-online.target postgresql.service docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pumpstream
+Group=pumpstream
+WorkingDirectory=/opt/pumpstream
+EnvironmentFile=/opt/pumpstream/.env
+ExecStart=/usr/bin/node src/index.js
+Restart=always
+RestartSec=5
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/pumpstream
+# Limit resources if desired
+# MemoryMax=1G
+# CPUQuota=200%
+
+[Install]
+WantedBy=multi-user.target

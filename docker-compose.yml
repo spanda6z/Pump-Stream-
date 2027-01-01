@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pumpstream
+      POSTGRES_PASSWORD: pumpstream_secret
+      POSTGRES_DB: pumpstream
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pumpstream -d pumpstream"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - pumpstream
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://pumpstream:pumpstream_secret@postgres:5432/pumpstream?schema=public
+    volumes:
+      # Read-only assets (loop video)
+      - ./assets:/app/assets:ro
+    networks:
+      - pumpstream
+    # Expose nothing publicly; bot uses outbound Telegram + Solana RPC
+
+volumes:
+  pgdata:
+
+networks:
+  pumpstream:
+    driver: bridge
