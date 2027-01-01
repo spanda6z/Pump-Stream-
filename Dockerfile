@@ -1,34 +1,15 @@
 FROM node:20-bookworm-slim
-
-# FFmpeg for RTMP workers
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg \
-    ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-
-# Install dependencies first (better layer caching)
 COPY package.json package-lock.json* ./
-# prisma CLI needed at runtime for db push on boot
-RUN npm ci --omit=dev 2>/dev/null || npm install --omit=dev
-RUN npm install prisma@5.22.0 --no-save 2>/dev/null || true
-
-# Prisma schema + client generate
+RUN npm install --omit=dev
 COPY prisma ./prisma
 RUN npx prisma generate
-
-# Application source
 COPY src ./src
 COPY assets ./assets
 COPY scripts ./scripts
-
-RUN chmod +x scripts/docker-entrypoint.sh
-
+RUN mkdir -p /app/assets/custom && if [ ! -s /app/assets/default_loop.mp4 ]; then ffmpeg -hide_banner -loglevel error -f lavfi -i "color=c=0x090A0F:s=1280x720:r=30:d=12" -vf "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='PUMPSTREAM':fontcolor=0x14F195:fontsize=76:x=(w-text_w)/2:y=(h-text_h)/2-35,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='LIVE  |  24/7 SOLANA STREAM ENGINE':fontcolor=white:fontsize=30:x=(w-text_w)/2:y=(h-text_h)/2+55" -an -c:v libx264 -preset veryfast -pix_fmt yuv420p -movflags +faststart -y /app/assets/default_loop.mp4; fi
+RUN chmod +x scripts/docker-entrypoint.sh && useradd -m -u 1001 pumpstream && chown -R pumpstream:pumpstream /app
 ENV NODE_ENV=production
-
-# Non-root user
-RUN useradd -m -u 1001 pumpstream && chown -R pumpstream:pumpstream /app
 USER pumpstream
-
 ENTRYPOINT ["scripts/docker-entrypoint.sh"]
