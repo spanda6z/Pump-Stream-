@@ -1,21 +1,29 @@
 # Assets
 
-Place production media here before deploy:
+**Required before running the streamer:**
 
-| File | Purpose |
-|------|--------|
-| `default_loop.mp4` | Looping video FFmpeg streams to RTMP (required) |
-| `banner_640x360.png` | Optional 640×360 dark hero for @BotFather start media |
+```bash
+# From a machine with the binaries:
+cp /path/to/your/loop.mp4 assets/default_loop.mp4
+# Optional banner for @BotFather:
+cp /path/to/banner_640x360.png assets/
 
-## default_loop.mp4
+git add assets/
+git commit -m "Add stream loop video and banner"
+git push
+```
 
-- Recommended: 720p or 640×360, H.264 + AAC, short seamless loop (5–30s)
-- Path is configured via `DEFAULT_LOOP_VIDEO` or defaults to `./assets/default_loop.mp4`
-- Docker mounts this directory read-only
+| File | Required | Purpose |
+|------|----------|--------|
+| `default_loop.mp4` | **Yes** | FFmpeg loops this to RTMP (`libx264` / AAC) |
+| `banner_640x360.png` | No | 640×360 hero for Telegram bot start media |
 
-## banner_640x360.png
+## Specs for default_loop.mp4
 
-Upload manually in Telegram via @BotFather (Bot Settings → Edit Bot / Description picture).
-A generated dark-mode PUMPSTREAM banner is available in the local build artifacts.
+- Short seamless loop (5–30s ideal)
+- 640×360 or 720p, H.264 + AAC
+- Keep under a few MB for fast Docker builds
 
-Do not commit secrets or large raw footage; keep the loop under a few MB for fast deploys.
+Docker mounts `./assets` read-only into the container.
+
+> Note: GitHub’s file API used for this push only accepts text; binary PNG/MP4 must be added from your local git client.
