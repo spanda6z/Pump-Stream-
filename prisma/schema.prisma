@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            BigInt         @id // Telegram user ID
+  username      String?
+  firstName     String?
+  lastName      String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  sessions      BotSession[]
+  streams       Stream[]
+  trialLocks    TrialLock[]
+  payments      PendingPayment[]
+
+  @@map("users")
+}
+
+model BotSession {
+  id            String   @id @default(cuid())
+  userId        BigInt
+  consoleMsgId  Int?
+  step          String?  // current workflow step
+  data          Json?    // temporary form data (tokenCa, rtmpUrl, etc.)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId])
+  @@map("bot_sessions")
+}
+
+model TrialLock {
+  id            String   @id @default(cuid())
+  userId        BigInt
+  tokenCa       String
+  streamKeyHash String   // SHA-256 of the stream key
+  claimedAt     DateTime @default(now())
+  expiresAt     DateTime
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tokenCa])
+  @@unique([streamKeyHash])
+  @@index([userId])
+  @@map("trial_locks")
+}
+
+model Stream {
+  id              String   @id @default(cuid())
+  userId          BigInt
+  tokenCa         String
+  ticker          String?
+  rtmpUrl         String
+  streamKeyEnc    String   // AES-256-GCM encrypted
+  packageCode     String?  // 6H | 12H | 24H | 7D | TRIAL
+  status          String   @default("LIVE") // LIVE | ENDED | STOPPED
+  startedAt       DateTime @default(now())
+  endsAt          DateTime
+  lastHeartbeat   DateTime @default(now())
+  ffmpegPid       Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([status, endsAt])
+  @@map("streams")
+}
+
+model PendingPayment {
+  id              String   @id @default(cuid())
+  userId          BigInt
+  depositPubkey   String   @unique
+  depositSecretEnc String  // AES-256-GCM encrypted secret key
+  amountLamports  BigInt
+  packageCode     String
+  tokenCa         String?
+  streamId        String?  // if extending existing stream
+  status          String   @default("WAITING") // WAITING | CONFIRMED | SWEPT | EXPIRED
+  createdAt       DateTime @default(now())
+  confirmedAt     DateTime?
+  sweptAt         DateTime?
+  expiresAt       DateTime
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, expiresAt])
+  @@index([depositPubkey])
+  @@map("pending_payments")
+}
