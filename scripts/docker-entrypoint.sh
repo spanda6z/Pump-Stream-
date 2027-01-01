@@ -1,24 +1,15 @@
 #!/bin/sh
-set -e
+set -eu
 
-echo "[entrypoint] waiting for database..."
-# Simple retry loop for Postgres readiness
+echo "[entrypoint] waiting for PostgreSQL..."
 i=0
-until node -e "
-const { PrismaClient } = require('@prisma/client');
-const p = new PrismaClient();
-p.\$connect().then(() => p.\$disconnect()).then(() => process.exit(0)).catch(() => process.exit(1));
-" 2>/dev/null; do
+until node -e "const {PrismaClient}=require('@prisma/client');const p=new PrismaClient();p.$connect().then(()=>p.$disconnect()).then(()=>process.exit(0)).catch(()=>process.exit(1))" 2>/dev/null; do
   i=$((i + 1))
-  if [ "$i" -gt 30 ]; then
-    echo "[entrypoint] database not reachable after 30s"
-    exit 1
-  fi
-  sleep 1
+  if [ "$i" -gt 60 ]; then echo "[entrypoint] database unavailable after 60s"; exit 1; fi
+  sleep 2
 done
 
-echo "[entrypoint] applying schema (prisma db push)..."
-npx prisma db push --skip-generate --accept-data-loss
-
-echo "[entrypoint] starting PumpStream..."
+echo "[entrypoint] applying Prisma schema..."
+npx prisma db push --skip-generate
+echo "[entrypoint] starting PumpStream v2.1..."
 exec node src/index.js
