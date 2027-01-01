@@ -10,21 +10,25 @@ WORKDIR /app
 
 # Install dependencies first (better layer caching)
 COPY package.json package-lock.json* ./
+# prisma CLI needed at runtime for db push on boot
 RUN npm ci --omit=dev 2>/dev/null || npm install --omit=dev
+RUN npm install prisma@5.22.0 --no-save 2>/dev/null || true
 
-# Prisma
+# Prisma schema + client generate
 COPY prisma ./prisma
 RUN npx prisma generate
 
 # Application source
 COPY src ./src
 COPY assets ./assets
+COPY scripts ./scripts
 
-# Read-only assets at runtime (compose mounts if needed)
+RUN chmod +x scripts/docker-entrypoint.sh
+
 ENV NODE_ENV=production
 
 # Non-root user
 RUN useradd -m -u 1001 pumpstream && chown -R pumpstream:pumpstream /app
 USER pumpstream
 
-CMD ["node", "src/index.js"]
+ENTRYPOINT ["scripts/docker-entrypoint.sh"]
