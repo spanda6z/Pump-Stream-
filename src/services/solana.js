@@ -16,7 +16,7 @@ let connection = null;
 
 function getConnection() {
   if (!connection) {
-    const url = process.env.HELIUS_RPC_URL;
+    const url = process.env.HELIUS_RPC_URL || process.env.SOLANA_RPC_URL;
     if (!url) throw new Error('HELIUS_RPC_URL is not set');
     connection = new Connection(url, 'confirmed');
   }
@@ -24,7 +24,7 @@ function getConnection() {
 }
 
 function getTreasuryPubkey() {
-  const key = process.env.TREASURY_PUBLIC_KEY;
+  const key = process.env.TREASURY_PUBLIC_KEY || process.env.MERCHANT_WALLET;
   if (!key) throw new Error('TREASURY_PUBLIC_KEY is not set');
   return new PublicKey(key);
 }
