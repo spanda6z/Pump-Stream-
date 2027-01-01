@@ -24,9 +24,9 @@ const nudgeTimers = new Map();
 
 function esc(text) {
   return String(text || '')
-    .replace(/&/g, '&')
-    .replace(/</g, '<')
-    .replace(/>/g, '>');
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 function formatRemaining(endsAt) {
@@ -153,7 +153,7 @@ async function showHelp(ctx) {
     '• One free 60-min trial per user + token + stream key',
     '• Streams auto-recover after process restarts',
     '',
-    'Support: @your_support_handle',
+    'Support: ' + (process.env.SUPPORT_HANDLE || '@your_support_handle'),
   ].join('\n');
   await editConsole(ctx, text, backHomeKeyboard());
 }
@@ -163,7 +163,7 @@ async function showSupport(ctx) {
     '<b>🛡️ Support</b>',
     '',
     'For billing or stream issues contact:',
-    '@your_support_handle',
+    (process.env.SUPPORT_HANDLE || '@your_support_handle'),
     '',
     'Include your Telegram ID and token CA.',
   ].join('\n');
