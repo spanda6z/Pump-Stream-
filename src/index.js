@@ -10,7 +10,6 @@ const { decrypt } = require('./utils/crypto');
 async function recoverActiveStreams(bot) {
   const now = new Date();
 
-  // Mark expired LIVE streams as ENDED
   await prisma.stream.updateMany({
     where: {
       status: 'LIVE',
@@ -19,7 +18,6 @@ async function recoverActiveStreams(bot) {
     data: { status: 'ENDED' },
   });
 
-  // Respawn FFmpeg for streams still within TTL
   const active = await prisma.stream.findMany({
     where: {
       status: 'LIVE',
@@ -42,17 +40,10 @@ async function recoverActiveStreams(bot) {
         data: { ffmpegPid: pid, lastHeartbeat: new Date() },
       });
 
-      // Re-attach trial nudge if applicable
       if (stream.packageCode === 'TRIAL') {
-        // We need a chat id — approximate via user session or skip if unknown
-        // For simplicity we schedule only if we can find a recent console
-        // Full production would store chatId on Stream; here we best-effort
-        const session = await prisma.botSession.findUnique({
+        await prisma.botSession.findUnique({
           where: { userId: stream.userId },
         });
-        // Nudge is fire-and-forget; we pass a dummy if needed
-        // In practice the handler stores chat via ctx; recovery skips exact chat for now
-        // or you can extend schema with chatId
       }
     } catch (err) {
       console.error(`[recovery] failed to restore stream ${stream.id}:`, err.message);
@@ -67,7 +58,6 @@ async function recoverActiveStreams(bot) {
 async function reconcilePayments() {
   const now = new Date();
 
-  // Expire old WAITING
   await prisma.pendingPayment.updateMany({
     where: {
       status: 'WAITING',
@@ -76,7 +66,6 @@ async function reconcilePayments() {
     data: { status: 'EXPIRED' },
   });
 
-  // Sweep any CONFIRMED but unswept
   const pendingSweep = await prisma.pendingPayment.findMany({
     where: {
       status: 'CONFIRMED',
@@ -98,10 +87,6 @@ async function reconcilePayments() {
       console.error(`[reconcile] sweep failed ${payment.id}:`, err.message);
     }
   }
-
-  // Re-attach listeners for still-valid WAITING checkouts is harder without ctx;
-  // the original watchDeposit is fire-and-forget from the checkout action.
-  // Safety net is the 5-min reconcile + manual support.
 }
 
 async function main() {
@@ -114,7 +99,6 @@ async function main() {
   const bot = new Telegraf(token);
   const sessionStore = createSessionStore();
 
-  // Telegraf session middleware using our Postgres store
   bot.use(async (ctx, next) => {
     const key = ctx.from?.id ? String(ctx.from.id) : null;
     if (!key) return next();
@@ -125,16 +109,22 @@ async function main() {
 
   registerHandlers(bot);
 
-  // Recovery
-  await recoverActiveStreams(bot);
-  await reconcilePayments();
+  try {
+    await recoverActiveStreams(bot);
+    await reconcilePayments();
+  } catch (err) {
+    console.error('[startup] recovery failed:', err.message);
+    if (String(err.message || '').includes('does not exist')) {
+      console.error('[startup] Schema missing. Run: npx prisma db push');
+      process.exit(1);
+    }
+    throw err;
+  }
 
-  // Periodic safety net
   setInterval(() => {
     reconcilePayments().catch((err) => console.error('[reconcile interval]', err));
   }, 5 * 60 * 1000);
 
-  // Graceful shutdown
   const shutdown = async (signal) => {
     console.log(`[shutdown] ${signal} received`);
     for (const id of listActive()) {
